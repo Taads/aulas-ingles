@@ -2221,7 +2221,7 @@ function bind(){
    Fora dele (no site do GitHub Pages) o professor vem de um servidor próprio na Cloudflare,
    que fala com o Gemini, e a voz e o microfone são os do navegador. O progresso fica salvo no aparelho. */
 const WEB = !(window.claude && typeof window.claude.use === 'function');
-const WEB_API = ''; // endereço do servidor da Cloudflare (worker/), preenchido depois do deploy
+const WEB_API = 'https://aulas-ingles.aulas-ingles-worker.workers.dev'; // servidor da Cloudflare (pasta worker/)
 const WEB_MODEL = 'gemini-3.8-flash'; // modelo usado quando a pessoa coloca a própria chave do Gemini
 // Professor no site: 'free' usa o servidor grátis; 'key' usa a chave do Gemini da própria pessoa (fica só no aparelho dela).
 const webTeacher = {
