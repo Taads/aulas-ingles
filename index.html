@@ -352,6 +352,18 @@ main{position:relative;min-height:0;min-width:0}
 .dcard b{display:block;font:800 19px var(--fd)}
 .dcard span{color:var(--muted);font-size:14.5px}
 .ditb{margin-top:10px}
+/* Escolha do professor (site) */
+.tsel{display:grid;gap:6px}
+.tsel button{display:grid;gap:1px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 12px;min-height:48px}
+.tsel button b{font-weight:800;font-size:14.5px}
+.tsel button small{color:var(--muted);font-size:12.5px}
+.tsel button[aria-pressed=true]{border-color:var(--ac);background:var(--ac-soft);box-shadow:inset 0 0 0 1px var(--ac)}
+.tsel button[data-teacher=claude]{border-style:dashed}
+#keybox{margin-top:10px;display:grid;gap:8px}
+.keyacts{display:flex;gap:8px;flex-wrap:wrap}
+.claudestrip{background:var(--s2);border-bottom:1px solid var(--line)}
+.claudestrip .wrap{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
+.claudestrip span{flex:1 1 220px;font-size:14.5px}
 /* Aviso do microfone */
 .micnote{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;font-size:13.5px;line-height:1.35;padding:6px 6px 6px 12px}
 .micnote .btn{min-height:36px;padding:6px 10px;font-size:13.5px}
@@ -494,6 +506,7 @@ main{position:relative;min-height:0;min-width:0}
       <div class="scrollv" id="trail-scroll">
         <header class="hero" id="hero"></header>
         <div class="revstrip gone" id="revstrip"></div>
+        <div class="claudestrip gone" id="claudestrip"><div class="wrap"><span><b>Tem conta do Claude?</b> Use o professor Claude com a sua conta.</span><button class="btn small" data-teacher="claude">Usar minha conta do Claude</button><button class="icon-btn" id="claudestrip-x" aria-label="Fechar aviso">×</button></div></div>
         <div class="medals gone" id="medals"></div>
         <div class="stagebar"><div class="wrap scroll" id="stagebar"></div></div>
         <div class="wrap" id="stages"></div>
@@ -513,6 +526,19 @@ main{position:relative;min-height:0;min-width:0}
         <div class="thread" id="thread"><div class="inner" id="inner"></div></div>
         <aside class="opts" id="opts" aria-label="Ajustes da aula">
           <div class="ohead"><h3>Ajustes</h3><button class="xbtn" id="opts-close" aria-label="Fechar ajustes">×</button></div>
+          <div class="gone" id="opt-teacher">
+            <h3>Professor</h3>
+            <div class="tsel" id="tsel">
+              <button data-teacher="free" aria-pressed="true"><b>Gemini grátis</b><small>Já vem pronto, sem cadastro</small></button>
+              <button data-teacher="key" aria-pressed="false"><b>Minha chave do Gemini</b><small>Usa a sua própria cota do Google</small></button>
+              <button data-teacher="claude"><b>Minha conta do Claude</b><small>Abre o professor Claude no claude.ai</small></button>
+            </div>
+            <div class="gone" id="keybox">
+              <input class="field" id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui sua chave do Gemini" aria-label="Sua chave do Gemini">
+              <div class="keyacts"><button class="btn small dark" id="gkey-save">Salvar chave</button><button class="btn small gone" id="gkey-del">Apagar chave</button></div>
+              <p class="hint">Crie grátis em aistudio.google.com, no botão "Get API key". A chave fica salva só neste aparelho e vai direto para o Google.</p>
+            </div>
+          </div>
           <div id="opt-practice">
             <h3>Nível (CEFR)</h3>
             <div class="levels" id="levels"></div>
@@ -1132,7 +1158,10 @@ function errorText(e){
     case 'not_granted': return 'Permissão negada: libere o uso do Claude no menu Permissões deste artefato.';
     case 'sampling_disabled': case 'not_declared': case 'capability_disabled': case 'capability_removed':
       return 'O Claude não está disponível para esta conta ou nesta visualização.';
-    case 'rate_limited': if (WEB) return 'O professor gratuito atingiu o limite de uso por agora. Tente de novo mais tarde ou amanhã.';
+    case 'no_teacher': return 'O professor grátis ainda não está ligado neste site. Em Ajustes, você pode usar sua própria chave do Gemini ou sua conta do Claude.';
+    case 'no_key': return 'Cole sua chave do Gemini em Ajustes, em "Professor", para o professor responder.';
+    case 'bad_key': return 'Sua chave do Gemini não funcionou. Confira se copiou certinho em Ajustes.';
+    case 'rate_limited': if (WEB) return e.reason === 'own_key' ? 'Sua chave do Gemini atingiu o limite de uso por agora. Tente mais tarde.' : 'O professor gratuito atingiu o limite de uso por agora. Tente de novo mais tarde ou amanhã.';
       return e.reason === 'usage_limit'
       ? 'Você atingiu o limite de uso do Claude. Tente de novo mais tarde.'
       : 'Muitas mensagens em pouco tempo. Espere um pouco e toque em "Tentar de novo".';
@@ -1567,6 +1596,20 @@ function renderMicNote(){
   const el = $('micnote');
   el.classList.toggle('gone', !!dict || !!prefs.micNoteOff || !sample);
 }
+function renderWebTeacher(){
+  if (!WEB) return;
+  $('opt-teacher').classList.remove('gone');
+  const m = webTeacher.mode, k = webTeacher.key;
+  document.querySelectorAll('#tsel [data-teacher]').forEach(b => { if (b.dataset.teacher !== 'claude') b.setAttribute('aria-pressed', String(b.dataset.teacher === m)); });
+  $('keybox').classList.toggle('gone', m !== 'key');
+  $('gkey').value = ''; $('gkey').placeholder = k ? 'Chave salva (••••' + k.slice(-4) + '). Cole outra para trocar.' : 'Cole aqui sua chave do Gemini';
+  $('gkey-del').classList.toggle('gone', !k);
+  $('claudestrip').classList.toggle('gone', !!LS.get('claudestripOff'));
+  const b = $('banner');
+  if (webTeacher.ready()) b.classList.add('gone');
+  else { b.textContent = m === 'key' ? 'Cole sua chave do Gemini em Ajustes, em "Professor", para o professor responder.' : 'O professor grátis ainda não está ligado neste site. Em Ajustes, você pode usar sua própria chave do Gemini ou sua conta do Claude.'; b.classList.remove('gone'); }
+}
+function openClaude(){ window.open(APP_LINK, '_blank', 'noopener'); }
 function copyLink(){
   const done = () => toast('Link copiado. Cole no navegador do celular (Chrome ou Opera).');
   const fallback = () => { $('micnote-link').classList.remove('gone'); const r = document.createRange(); r.selectNodeContents($('micnote-link')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Segure o link para copiar.'); };
@@ -2065,6 +2108,23 @@ function bind(){
   });
   document.addEventListener('click', e => { if (e.target.closest('[data-copylink]')) copyLink(); });
   $('stagebar').addEventListener('scroll', () => { const w = $('stagebar'); w.classList.toggle('end', w.scrollLeft + w.clientWidth >= w.scrollWidth - 4); }, {passive:true});
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-teacher]'); if (!b || !WEB) return;
+    const t = b.dataset.teacher;
+    if (t === 'claude'){ openClaude(); return; }
+    webTeacher.mode = t; renderWebTeacher();
+    if (t === 'key' && !webTeacher.key) setTimeout(() => $('gkey').focus(), 30);
+    toast(t === 'key' ? 'Agora o professor usa a sua chave do Gemini.' : 'Agora o professor é o Gemini grátis do site.');
+  });
+  $('gkey-save').addEventListener('click', () => {
+    const v = $('gkey').value.trim();
+    if (!v){ toast('Cole a chave no campo antes de salvar.'); return; }
+    webTeacher.key = v; webTeacher.mode = 'key'; renderWebTeacher(); hideError();
+    toast('Chave salva neste aparelho.');
+  });
+  $('gkey').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('gkey-save').click(); } });
+  $('gkey-del').addEventListener('click', () => { webTeacher.key = ''; renderWebTeacher(); toast('Chave apagada deste aparelho.'); });
+  $('claudestrip-x').addEventListener('click', () => { LS.set('claudestripOff', true); renderWebTeacher(); });
   $('micnote-x').addEventListener('click', () => { prefs.micNoteOff = true; savePrefs(); renderMicNote(); });
   $('review').addEventListener('click', e => {
     let b;
@@ -2162,24 +2222,52 @@ function bind(){
    que fala com o Gemini, e a voz e o microfone são os do navegador. O progresso fica salvo no aparelho. */
 const WEB = !(window.claude && typeof window.claude.use === 'function');
 const WEB_API = ''; // endereço do servidor da Cloudflare (worker/), preenchido depois do deploy
+const WEB_MODEL = 'gemini-3.8-flash'; // modelo usado quando a pessoa coloca a própria chave do Gemini
+// Professor no site: 'free' usa o servidor grátis; 'key' usa a chave do Gemini da própria pessoa (fica só no aparelho dela).
+const webTeacher = {
+  get mode(){ return LS.get('teacher') === 'key' ? 'key' : 'free'; },
+  set mode(v){ LS.set('teacher', v); },
+  get key(){ return LS.get('gkey') || ''; },
+  set key(v){ if (v) LS.set('gkey', v); else LS.del('gkey'); },
+  ready(){ return this.mode === 'key' ? !!this.key : !!WEB_API; }
+};
+function parseTeacherText(text){
+  if (typeof text !== 'string' || !text.trim()) throw {code:'empty_completion'};
+  try { return JSON.parse(text); }
+  catch {
+    const m = text.match(/\{[\s\S]*\}/);
+    if (m) try { return JSON.parse(m[0]); } catch {}
+    throw {code:'invalid_json'};
+  }
+}
+function geminiContents(turns){
+  const out = [];
+  for (const t of turns){
+    const role = t.role === 'assistant' ? 'model' : 'user', last = out[out.length - 1];
+    if (last && last.role === role) last.parts[0].text += '\n\n' + t.content; else out.push({role, parts:[{text:String(t.content)}]});
+  }
+  return out;
+}
 function webCaps(){
   const caps = {};
-  if (WEB_API) caps.sample = {
+  caps.sample = {
     async json(turns, opts){
+      const direct = webTeacher.mode === 'key';
+      if (direct ? !webTeacher.key : !WEB_API) throw {code:direct ? 'no_key' : 'no_teacher'};
       let res;
       try {
-        res = await fetch(WEB_API, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({messages:turns}), signal:opts && opts.signal});
+        res = direct
+          ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(WEB_MODEL)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':webTeacher.key}, body:JSON.stringify({contents:geminiContents(turns), generationConfig:{responseMimeType:'application/json'}}), signal:opts && opts.signal})
+          : await fetch(WEB_API, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({messages:turns}), signal:opts && opts.signal});
       } catch (e){ throw (e && e.name === 'AbortError') ? {code:'cancelled'} : {code:'network'}; }
-      if (res.status === 429) throw {code:'rate_limited', reason:'usage_limit'};
+      if (res.status === 429) throw {code:'rate_limited', reason:direct ? 'own_key' : 'usage_limit'};
+      if (direct && (res.status === 400 || res.status === 401 || res.status === 403)) throw {code:'bad_key'};
       if (!res.ok) throw {code:'upstream'};
       const j = await res.json().catch(() => null);
-      if (!j || typeof j.text !== 'string' || !j.text.trim()) throw {code:'empty_completion'};
-      try { return JSON.parse(j.text); }
-      catch {
-        const m = j.text.match(/\{[\s\S]*\}/);
-        if (m) try { return JSON.parse(m[0]); } catch {}
-        throw {code:'invalid_json'};
-      }
+      if (!j) throw {code:'empty_completion'};
+      if (!direct) return parseTeacherText(j.text);
+      const parts = j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+      return parseTeacherText(Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '');
     }
   };
   if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function'){
@@ -2259,7 +2347,8 @@ async function init(){
   capsReady = Promise.all([use('sample'), use('tts'), use('dictation')]).then(([s, t, d]) => {
     sample = s; tts = t; dict = d;
     setupTts(); setupDict(); renderVocab(); renderThread(false); renderMicNote();
-    if (!s){ const b = $('banner'); b.textContent = WEB ? 'O professor ainda não está ligado neste site. As outras partes funcionam normalmente.' : 'O professor só responde quando a página está aberta no claude.ai, com sua conta conectada. Suas mensagens ficam salvas.'; b.classList.remove('gone'); }
+    if (WEB) renderWebTeacher();
+    else if (!s){ const b = $('banner'); b.textContent = 'O professor só responde quando a página está aberta no claude.ai, com sua conta conectada. Suas mensagens ficam salvas.'; b.classList.remove('gone'); }
   });
 
   await store.init(use);
