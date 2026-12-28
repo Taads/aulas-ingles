@@ -2222,7 +2222,7 @@ function bind(){
    que fala com o Gemini, e a voz e o microfone são os do navegador. O progresso fica salvo no aparelho. */
 const WEB = !(window.claude && typeof window.claude.use === 'function');
 const WEB_API = 'https://aulas-ingles.aulas-ingles-worker.workers.dev'; // servidor da Cloudflare (pasta worker/)
-const WEB_MODEL = 'gemini-3.8-flash'; // modelo usado quando a pessoa coloca a própria chave do Gemini
+const WEB_MODEL = 'gemini-helium'; // modelo usado quando a pessoa coloca a própria chave do Gemini
 // Professor no site: 'free' usa o servidor grátis; 'key' usa a chave do Gemini da própria pessoa (fica só no aparelho dela).
 const webTeacher = {
   get mode(){ return LS.get('teacher') === 'key' ? 'key' : 'free'; },
@@ -2257,7 +2257,7 @@ function webCaps(){
       let res;
       try {
         res = direct
-          ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(WEB_MODEL)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':webTeacher.key}, body:JSON.stringify({contents:geminiContents(turns), generationConfig:{responseMimeType:'application/json'}}), signal:opts && opts.signal})
+          ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(WEB_MODEL)}:generateContent`, {method:'POST', headers:{'content-type':'application/json', 'x-goog-api-key':webTeacher.key}, body:JSON.stringify({contents:geminiContents(turns), generationConfig:{responseMimeType:'application/json', thinkingConfig:{thinkingLevel:'minimal'}}}), signal:opts && opts.signal})
           : await fetch(WEB_API, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({messages:turns}), signal:opts && opts.signal});
       } catch (e){ throw (e && e.name === 'AbortError') ? {code:'cancelled'} : {code:'network'}; }
       if (res.status === 429) throw {code:'rate_limited', reason:direct ? 'own_key' : 'usage_limit'};

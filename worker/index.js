@@ -56,13 +56,14 @@ export default {
       else contents.push({role, parts:[{text:m.content}]});
     }
 
-    const model = env.MODEL || 'gemini-3.8-flash';
+    const model = env.MODEL || 'gemini-helium';
+    const level = env.THINKING || ''; // nível de pensamento do modelo; 'minimal' responde em poucos segundos
     let res;
     try {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method:'POST',
         headers:{'content-type':'application/json', 'x-goog-api-key':env.GEMINI_API_KEY},
-        body:JSON.stringify({contents, generationConfig:{responseMimeType:'application/json'}})
+        body:JSON.stringify({contents, generationConfig:Object.assign({responseMimeType:'application/json'}, level ? {thinkingConfig:{thinkingLevel:level}} : {})})
       });
     } catch { return reply({error:'upstream'}, 502, cors); }
 
