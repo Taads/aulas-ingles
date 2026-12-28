@@ -353,17 +353,27 @@ main{position:relative;min-height:0;min-width:0}
 .dcard span{color:var(--muted);font-size:14.5px}
 .ditb{margin-top:10px}
 /* Escolha do professor (site) */
-.tsel{display:grid;gap:6px}
-.tsel button{display:grid;gap:1px;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:9px 12px;min-height:48px}
-.tsel button b{font-weight:800;font-size:14.5px}
-.tsel button small{color:var(--muted);font-size:12.5px}
-.tsel button[aria-pressed=true]{border-color:var(--ac);background:var(--ac-soft);box-shadow:inset 0 0 0 1px var(--ac)}
-.tsel button[data-teacher=claude]{border-style:dashed}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tsel .pick{grid-template-columns:1fr;gap:8px}
+#tsel .pk-on{display:none!important}#tsel .pickb{padding:10px 12px;gap:10px}
+.pickb{display:flex;align-items:center;gap:12px;text-align:left;border:2px solid var(--line);background:var(--bg);border-radius:16px;padding:12px 14px;min-height:64px;transition:transform .12s,border-color .12s}
+.pickb:hover{transform:translateY(-1px);border-color:var(--ink)}
+.pk-ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font:800 18px var(--fd);color:#fff}
+.gem .pk-ic{background:linear-gradient(135deg,#4285f4,#9b72cb 60%,#d96570)}
+.cla .pk-ic{background:#d97757}
+.pk-t{display:grid;gap:1px;flex:1;min-width:0}
+.pk-t b{font:800 16px var(--fd)}
+.pk-t small{color:var(--muted);font-size:12.5px}
+.pk-on{display:none;flex:none;font-size:12px;font-weight:800;color:var(--ac);background:var(--ac-soft);border-radius:99px;padding:3px 9px}
+.pickb[aria-pressed=true]{border-color:var(--ac);background:var(--ac-soft)}
+.pickb[aria-pressed=true] .pk-on{display:inline-block}
+.linkb{background:none;border:0;padding:8px 0 0;color:var(--muted);font-size:13.5px;text-decoration:underline;min-height:0}
 #keybox{margin-top:10px;display:grid;gap:8px}
 .keyacts{display:flex;gap:8px;flex-wrap:wrap}
 .claudestrip{background:var(--s2);border-bottom:1px solid var(--line)}
-.claudestrip .wrap{display:flex;align-items:center;gap:10px;padding-top:10px;padding-bottom:10px;flex-wrap:wrap}
-.claudestrip span{flex:1 1 220px;font-size:14.5px}
+.claudestrip .wrap{padding-top:14px;padding-bottom:16px}
+.claudestrip h3{font:800 15px var(--fd);margin:0 0 10px}
+@media(max-width:560px){.claudestrip .pick{grid-template-columns:1fr}}
 /* Aviso do microfone */
 .micnote{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 8px;font-size:13.5px;line-height:1.35;padding:6px 6px 6px 12px}
 .micnote .btn{min-height:36px;padding:6px 10px;font-size:13.5px}
@@ -506,7 +516,7 @@ main{position:relative;min-height:0;min-width:0}
       <div class="scrollv" id="trail-scroll">
         <header class="hero" id="hero"></header>
         <div class="revstrip gone" id="revstrip"></div>
-        <div class="claudestrip gone" id="claudestrip"><div class="wrap"><span><b>Tem conta do Claude?</b> Use o professor Claude com a sua conta.</span><button class="btn small" data-teacher="claude">Usar minha conta do Claude</button><button class="icon-btn" id="claudestrip-x" aria-label="Fechar aviso">×</button></div></div>
+        <div class="claudestrip gone" id="claudestrip"><div class="wrap"><h3>Escolha seu professor</h3><div class="pick"><button class="pickb gem" data-teacher="gemini" aria-pressed="true"><span class="pk-ic">G</span><span class="pk-t"><b>Usar Gemini</b><small>Grátis, já está pronto</small></span><span class="pk-on">Em uso</span></button><button class="pickb cla" data-teacher="claude"><span class="pk-ic">C</span><span class="pk-t"><b>Utilizar conta Claude</b><small>Abre no claude.ai com a sua conta</small></span></button></div></div></div>
         <div class="medals gone" id="medals"></div>
         <div class="stagebar"><div class="wrap scroll" id="stagebar"></div></div>
         <div class="wrap" id="stages"></div>
@@ -528,11 +538,8 @@ main{position:relative;min-height:0;min-width:0}
           <div class="ohead"><h3>Ajustes</h3><button class="xbtn" id="opts-close" aria-label="Fechar ajustes">×</button></div>
           <div class="gone" id="opt-teacher">
             <h3>Professor</h3>
-            <div class="tsel" id="tsel">
-              <button data-teacher="free" aria-pressed="true"><b>Gemini grátis</b><small>Já vem pronto, sem cadastro</small></button>
-              <button data-teacher="key" aria-pressed="false"><b>Minha chave do Gemini</b><small>Usa a sua própria cota do Google</small></button>
-              <button data-teacher="claude"><b>Minha conta do Claude</b><small>Abre o professor Claude no claude.ai</small></button>
-            </div>
+            <div id="tsel"><div class="pick"><button class="pickb gem" data-teacher="gemini" aria-pressed="true"><span class="pk-ic">G</span><span class="pk-t"><b>Usar Gemini</b><small>Grátis, já está pronto</small></span><span class="pk-on">Em uso</span></button><button class="pickb cla" data-teacher="claude"><span class="pk-ic">C</span><span class="pk-t"><b>Utilizar conta Claude</b><small>Abre no claude.ai com a sua conta</small></span></button></div></div>
+            <button class="linkb" id="keylink" data-teacher="key">Tenho minha própria chave do Gemini</button>
             <div class="gone" id="keybox">
               <input class="field" id="gkey" type="password" autocomplete="off" spellcheck="false" placeholder="Cole aqui sua chave do Gemini" aria-label="Sua chave do Gemini">
               <div class="keyacts"><button class="btn small dark" id="gkey-save">Salvar chave</button><button class="btn small gone" id="gkey-del">Apagar chave</button></div>
@@ -1600,11 +1607,13 @@ function renderWebTeacher(){
   if (!WEB) return;
   $('opt-teacher').classList.remove('gone');
   const m = webTeacher.mode, k = webTeacher.key;
-  document.querySelectorAll('#tsel [data-teacher]').forEach(b => { if (b.dataset.teacher !== 'claude') b.setAttribute('aria-pressed', String(b.dataset.teacher === m)); });
+  document.querySelectorAll('[data-teacher=gemini]').forEach(b => b.setAttribute('aria-pressed', 'true'));
+  document.querySelectorAll('[data-teacher=gemini] small').forEach(x => x.textContent = m === 'key' ? 'Com a sua própria chave' : 'Grátis, já está pronto');
+  const kl = $('keylink'); kl.dataset.teacher = m === 'key' ? 'free' : 'key'; kl.textContent = m === 'key' ? 'Voltar ao Gemini grátis do site' : 'Tenho minha própria chave do Gemini';
   $('keybox').classList.toggle('gone', m !== 'key');
   $('gkey').value = ''; $('gkey').placeholder = k ? 'Chave salva (••••' + k.slice(-4) + '). Cole outra para trocar.' : 'Cole aqui sua chave do Gemini';
   $('gkey-del').classList.toggle('gone', !k);
-  $('claudestrip').classList.toggle('gone', !!LS.get('claudestripOff'));
+  $('claudestrip').classList.remove('gone');
   const b = $('banner');
   if (webTeacher.ready()) b.classList.add('gone');
   else { b.textContent = m === 'key' ? 'Cole sua chave do Gemini em Ajustes, em "Professor", para o professor responder.' : 'O professor grátis ainda não está ligado neste site. Em Ajustes, você pode usar sua própria chave do Gemini ou sua conta do Claude.'; b.classList.remove('gone'); }
@@ -2112,6 +2121,7 @@ function bind(){
     const b = e.target.closest('[data-teacher]'); if (!b || !WEB) return;
     const t = b.dataset.teacher;
     if (t === 'claude'){ openClaude(); return; }
+    if (t === 'gemini'){ renderWebTeacher(); toast('Pronto! Seu professor é o Gemini.'); return; }
     webTeacher.mode = t; renderWebTeacher();
     if (t === 'key' && !webTeacher.key) setTimeout(() => $('gkey').focus(), 30);
     toast(t === 'key' ? 'Agora o professor usa a sua chave do Gemini.' : 'Agora o professor é o Gemini grátis do site.');
@@ -2124,7 +2134,6 @@ function bind(){
   });
   $('gkey').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); $('gkey-save').click(); } });
   $('gkey-del').addEventListener('click', () => { webTeacher.key = ''; renderWebTeacher(); toast('Chave apagada deste aparelho.'); });
-  $('claudestrip-x').addEventListener('click', () => { LS.set('claudestripOff', true); renderWebTeacher(); });
   $('micnote-x').addEventListener('click', () => { prefs.micNoteOff = true; savePrefs(); renderMicNote(); });
   $('review').addEventListener('click', e => {
     let b;
