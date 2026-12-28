@@ -6,8 +6,8 @@ compatibility_date = "2026-12-01"
 # Só o site do GitHub Pages pode usar este servidor.
 ALLOWED_ORIGINS = "https://taads.github.io"
 # Modelo gratuito do Gemini. Para trocar, mude aqui e faça o deploy de novo.
-MODEL = "gemini-helium"
-THINKING = "minimal"
+MODELS = "gemini-helium:minimal,gemini-3.6-flash:minimal,gemini-3.8-flash:low"
+TIMEOUT_MS = "20000"
 
 # A chave do Gemini NÃO fica aqui: ela é guardada como segredo com
 #   npx wrangler secret put GEMINI_API_KEY

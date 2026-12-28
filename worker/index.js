@@ -56,23 +56,30 @@ export default {
       else contents.push({role, parts:[{text:m.content}]});
     }
 
-    const model = env.MODEL || 'gemini-helium';
-    const level = env.THINKING || ''; // nível de pensamento do modelo; 'minimal' responde em poucos segundos
-    let res;
-    try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method:'POST',
-        headers:{'content-type':'application/json', 'x-goog-api-key':env.GEMINI_API_KEY},
-        body:JSON.stringify({contents, generationConfig:Object.assign({responseMimeType:'application/json'}, level ? {thinkingConfig:{thinkingLevel:level}} : {})})
-      });
-    } catch { return reply({error:'upstream'}, 502, cors); }
-
-    if (res.status === 429) return reply({error:'rate_limited'}, 429, cors);
-    if (!res.ok) return reply({error:'upstream', status:res.status}, 502, cors);
-    const data = await res.json().catch(() => null);
-    const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-    const text = Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '';
-    if (!text) return reply({error:'empty'}, 502, cors);
+    // Modelos grátis em ordem: se um estiver ocupado (503), sem cota (429) ou lento, tenta o próximo.
+    // MODELS no wrangler.toml: "modelo:nível,modelo:nível". Nível de pensamento vazio = padrão do modelo.
+    const chain = String(env.MODELS || 'gemini-helium:minimal').split(',').map(x => x.trim()).filter(Boolean).map(x => { const [m, l] = x.split(':'); return {m, l:l || ''}; });
+    const wait = Number(env.TIMEOUT_MS) || 20000;
+    let text = '', quota = false, lastStatus = 0;
+    for (let i = 0; i < chain.length && !text; i++){
+      const {m, l} = chain[i], last = i === chain.length - 1;
+      let res;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
+          method:'POST',
+          headers:{'content-type':'application/json', 'x-goog-api-key':env.GEMINI_API_KEY},
+          body:JSON.stringify({contents, generationConfig:Object.assign({responseMimeType:'application/json'}, l ? {thinkingConfig:{thinkingLevel:l}} : {})}),
+          signal:last ? AbortSignal.timeout(60000) : AbortSignal.timeout(wait)
+        });
+      } catch { lastStatus = 504; continue; }
+      if (res.status === 429){ quota = true; continue; }
+      if (!res.ok){ lastStatus = res.status; continue; }
+      const data = await res.json().catch(() => null);
+      const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+      text = Array.isArray(parts) ? parts.map(p => p.text || '').join('') : '';
+    }
+    if (!text && quota) return reply({error:'rate_limited'}, 429, cors);
+    if (!text) return reply({error:'upstream', status:lastStatus}, 502, cors);
     return reply({text}, 200, cors);
   }
 };
