@@ -2231,12 +2231,19 @@ const webTeacher = {
   set key(v){ if (v) LS.set('gkey', v); else LS.del('gkey'); },
   ready(){ return this.mode === 'key' ? !!this.key : !!WEB_API; }
 };
+// O Gemini às vezes escreve **negrito** em markdown; o app mostra texto puro, então tiramos os asteriscos.
+function plainText(v){
+  if (typeof v === 'string') return v.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*\*/g, '');
+  if (Array.isArray(v)) return v.map(plainText);
+  if (v && typeof v === 'object'){ const o = {}; for (const k in v) o[k] = plainText(v[k]); return o; }
+  return v;
+}
 function parseTeacherText(text){
   if (typeof text !== 'string' || !text.trim()) throw {code:'empty_completion'};
-  try { return JSON.parse(text); }
+  try { return plainText(JSON.parse(text)); }
   catch {
     const m = text.match(/\{[\s\S]*\}/);
-    if (m) try { return JSON.parse(m[0]); } catch {}
+    if (m) try { return plainText(JSON.parse(m[0])); } catch {}
     throw {code:'invalid_json'};
   }
 }
