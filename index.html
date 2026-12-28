@@ -1132,7 +1132,8 @@ function errorText(e){
     case 'not_granted': return 'Permissão negada: libere o uso do Claude no menu Permissões deste artefato.';
     case 'sampling_disabled': case 'not_declared': case 'capability_disabled': case 'capability_removed':
       return 'O Claude não está disponível para esta conta ou nesta visualização.';
-    case 'rate_limited': return e.reason === 'usage_limit'
+    case 'rate_limited': if (WEB) return 'O professor gratuito atingiu o limite de uso por agora. Tente de novo mais tarde ou amanhã.';
+      return e.reason === 'usage_limit'
       ? 'Você atingiu o limite de uso do Claude. Tente de novo mais tarde.'
       : 'Muitas mensagens em pouco tempo. Espere um pouco e toque em "Tentar de novo".';
     case 'session_expired': return 'Sua sessão expirou. Entre de novo no claude.ai e volte aqui.';
@@ -1365,8 +1366,8 @@ function renderPron(){
   box.append(p.res ? markedTarget(p.target, p.res) : h('div', {class:'ptarget', lang:'en', text:p.target}));
   if (!ttsHidden) box.append(h('div', {class:'plays'}, h('button', {class:'tool', 'data-say':p.target, text:'▶ Ouvir'}), h('button', {class:'tool', 'data-sayslow':p.target, text:'Devagar'})));
   if (!dict){
-    box.append(h('p', {class:'heard', text:'O microfone não funciona nesta tela. No celular, abra o Teacher Claude pelo navegador (Chrome ou Opera), com sua conta do Claude conectada.'}),
-      h('div', {class:'plays'}, h('button', {class:'btn', 'data-copylink':'1', text:'Copiar link'})));
+    box.append(h('p', {class:'heard', text:WEB ? 'Este navegador não reconhece fala. Para treinar a pronúncia, abra no Chrome.' : 'O microfone não funciona nesta tela. No celular, abra o Teacher Claude pelo navegador (Chrome ou Opera), com sua conta do Claude conectada.'}),
+      WEB ? '' : h('div', {class:'plays'}, h('button', {class:'btn', 'data-copylink':'1', text:'Copiar link'})));
     return;
   }
   box.append(
@@ -2155,16 +2156,110 @@ function bind(){
 }
 
 /* ================= Início ================= */
+/* ================= Modo site (fora do claude.ai) =================
+   No claude.ai o app usa o Claude, a voz e o microfone da conta de quem abre.
+   Fora dele (no site do GitHub Pages) o professor vem de um servidor próprio na Cloudflare,
+   que fala com o Gemini, e a voz e o microfone são os do navegador. O progresso fica salvo no aparelho. */
+const WEB = !(window.claude && typeof window.claude.use === 'function');
+const WEB_API = ''; // endereço do servidor da Cloudflare (worker/), preenchido depois do deploy
+function webCaps(){
+  const caps = {};
+  if (WEB_API) caps.sample = {
+    async json(turns, opts){
+      let res;
+      try {
+        res = await fetch(WEB_API, {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({messages:turns}), signal:opts && opts.signal});
+      } catch (e){ throw (e && e.name === 'AbortError') ? {code:'cancelled'} : {code:'network'}; }
+      if (res.status === 429) throw {code:'rate_limited', reason:'usage_limit'};
+      if (!res.ok) throw {code:'upstream'};
+      const j = await res.json().catch(() => null);
+      if (!j || typeof j.text !== 'string' || !j.text.trim()) throw {code:'empty_completion'};
+      try { return JSON.parse(j.text); }
+      catch {
+        const m = j.text.match(/\{[\s\S]*\}/);
+        if (m) try { return JSON.parse(m[0]); } catch {}
+        throw {code:'invalid_json'};
+      }
+    }
+  };
+  if ('speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function'){
+    let cb = () => {};
+    const pick = () => {
+      const vs = speechSynthesis.getVoices().filter(v => /^en[-_]US/i.test(v.lang));
+      return vs.find(v => /natural|online|google/i.test(v.name)) || vs[0] || null;
+    };
+    caps.tts = {
+      speak(text, o){
+        return new Promise((ok, no) => {
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'en-US'; const v = pick(); if (v) u.voice = v;
+          u.rate = (o && o.rate) || 1;
+          u.onstart = () => cb({state:'speaking'});
+          u.onend = () => { cb({state:'idle'}); ok(); };
+          u.onerror = e => { cb({state:'idle'}); no({code:(e.error === 'interrupted' || e.error === 'canceled') ? 'stopped' : e.error === 'not-allowed' ? 'no_gesture' : 'failed'}); };
+          speechSynthesis.speak(u);
+        });
+      },
+      stop(){ speechSynthesis.cancel(); cb({state:'idle'}); },
+      onState(f){ cb = f; }
+    };
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR){
+    const P = [], F = [], S = [], waiters = [];
+    const emit = (arr, v) => arr.forEach(f => { try { f(v); } catch {} });
+    let rec = null;
+    caps.dictation = {
+      onPartial(f){ P.push(f); }, onFinal(f){ F.push(f); }, onState(f){ S.push(f); },
+      start(o){
+        return new Promise((ok, no) => {
+          if (rec){ no({code:'rate_limited'}); return; }
+          const r = rec = new SR();
+          r.lang = (o && o.language) || 'en-US'; r.interimResults = true; r.continuous = true;
+          let reason = null, started = false;
+          r.onstart = () => { started = true; emit(S, {state:'listening'}); ok(); };
+          r.onresult = e => {
+            let interim = '';
+            for (let i = e.resultIndex; i < e.results.length; i++){
+              const t = (e.results[i][0] && e.results[i][0].transcript || '').trim();
+              if (!t) continue;
+              if (e.results[i].isFinal) emit(F, {text:' ' + t}); else interim += (interim ? ' ' : '') + t;
+            }
+            emit(P, {text:interim});
+          };
+          r.onerror = e => { reason = (e.error === 'not-allowed' || e.error === 'service-not-allowed') ? 'not_granted' : (e.error === 'no-speech' || e.error === 'aborted') ? null : 'upstream_error'; };
+          r.onend = () => {
+            if (rec === r) rec = null;
+            emit(S, {state:'idle', reason});
+            waiters.splice(0).forEach(w => w());
+            if (!started) no({code:reason || 'failed'});
+          };
+          try { r.start(); } catch { rec = null; no({code:'failed'}); }
+        });
+      },
+      stop(){ return new Promise(ok => { if (!rec) return ok(); waiters.push(ok); try { rec.stop(); } catch { ok(); } }); }
+    };
+  }
+  return caps;
+}
+
 async function init(){
   bind();
   renderSettings(); renderHeader(); renderTrail(); renderMe(); renderHistory(); renderVocab(); renderThread(true); setView(prefs.view); setLive();
 
-  const C = window.claude;
-  const use = n => (C && typeof C.use === 'function') ? Promise.resolve(C.use(n)).catch(() => null) : Promise.resolve(null);
+  const C = window.claude, WC = WEB ? webCaps() : {};
+  const use = n => !WEB ? Promise.resolve(C.use(n)).catch(() => null) : Promise.resolve(WC[n] || null);
+  if (WEB){
+    // vozes do Claude não existem aqui: a voz é a do navegador
+    const vs = $('voice'); vs.classList.add('gone'); if (vs.previousElementSibling) vs.previousElementSibling.classList.add('gone');
+    $('micnote').querySelector('span').textContent = 'Este navegador não reconhece fala. Para usar o microfone, abra no Chrome.';
+    $('micnote').querySelector('[data-copylink]').classList.add('gone');
+  }
   capsReady = Promise.all([use('sample'), use('tts'), use('dictation')]).then(([s, t, d]) => {
     sample = s; tts = t; dict = d;
     setupTts(); setupDict(); renderVocab(); renderThread(false); renderMicNote();
-    if (!s){ const b = $('banner'); b.textContent = 'O professor só responde quando a página está aberta no claude.ai, com sua conta conectada. Suas mensagens ficam salvas.'; b.classList.remove('gone'); }
+    if (!s){ const b = $('banner'); b.textContent = WEB ? 'O professor ainda não está ligado neste site. As outras partes funcionam normalmente.' : 'O professor só responde quando a página está aberta no claude.ai, com sua conta conectada. Suas mensagens ficam salvas.'; b.classList.remove('gone'); }
   });
 
   await store.init(use);

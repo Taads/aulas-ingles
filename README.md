@@ -25,3 +25,18 @@ Plataforma de estudo de inglês americano para brasileiros, do zero absoluto à 
 ## Testar no computador
 
 O professor só responde dentro do claude.ai. Para testar o visual e os fluxos fora dele, sirva a pasta com qualquer servidor local e abra o `index.html` com o `stub.js` carregado antes do script do app.
+
+## Duas versões
+
+- **No claude.ai** (para quem tem conta do Claude): o professor, a voz e o microfone vêm da conta de quem abre, e o progresso fica salvo na conta.
+- **No site** (https://taads.github.io/aulas-ingles/, para quem não tem Claude): o professor vem do servidor em `worker/`, que roda na Cloudflare e chama a camada gratuita do Google Gemini. A voz e o microfone são os do navegador (o microfone funciona melhor no Chrome), e o progresso fica salvo no aparelho.
+
+O app percebe sozinho onde está aberto. No site, o endereço do servidor fica na constante `WEB_API` do `index.html`.
+
+## Servidor do site (`worker/`)
+
+1. Na pasta `worker`, entre na Cloudflare: `npx wrangler login`.
+2. Guarde a chave do Gemini (criada em aistudio.google.com) como segredo: `npx wrangler secret put GEMINI_API_KEY`. A chave nunca vai para o código.
+3. Publique: `npx wrangler deploy`. O comando mostra o endereço do servidor, que vai na constante `WEB_API`.
+
+Em `wrangler.toml` ficam o site que pode usar o servidor (`ALLOWED_ORIGINS`) e o modelo do Gemini (`MODEL`). O servidor também limita quantas mensagens cada pessoa manda em 10 minutos.
